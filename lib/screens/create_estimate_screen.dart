@@ -317,6 +317,30 @@ class _CreateEstimateScreenState extends State<CreateEstimateScreen> {
     _lastProcessedTranscription = fullText;
   }
 
+  Future<void> _previewCurrentTranscription() async {
+    if (_isListening) {
+      await _speech.stopListening();
+      if (!mounted) return;
+      setState(() => _isListening = false);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+
+    _flushPendingDictationChunk();
+
+    final fullText = _normalizeDictationText(_transcriptionController.text);
+    if (fullText.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay texto para previsualizar.')),
+      );
+      return;
+    }
+
+    final applied = await _previewParsedTreatments(fullText);
+    if (!mounted || !applied) return;
+    _lastProcessedTranscription = fullText;
+  }
+
   String _normalizeDictationText(String value) {
     return value.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
@@ -1006,6 +1030,17 @@ class _CreateEstimateScreenState extends State<CreateEstimateScreen> {
                       label: Text(_showTranscriptionPanel ? 'Ocultar transcripción' : 'Mostrar transcripción'),
                     ),
                   ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _transcriptionController.text.trim().isEmpty
+                          ? null
+                          : _previewCurrentTranscription,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('Previsualizar interpretación'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   if (_showTranscriptionPanel) ...[
                     TextField(
                       controller: _transcriptionController,

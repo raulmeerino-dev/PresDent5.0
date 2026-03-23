@@ -62,6 +62,21 @@ class _SettingsTreatmentsScreenState extends State<SettingsTreatmentsScreen> {
     'arcada',
   ];
 
+  static const _colorPalette = [
+    '0E7C7B',
+    '3A86FF',
+    'D90429',
+    '8338EC',
+    '2A9D8F',
+    '8ECAE6',
+    '6D597A',
+    '4D908E',
+    'F77F00',
+    '2B9348',
+    '577590',
+    '6C757D',
+  ];
+
   List<Treatment> _items = [];
   bool _loading = true;
 
@@ -69,6 +84,14 @@ class _SettingsTreatmentsScreenState extends State<SettingsTreatmentsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  String? _normalizeColorHex(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final cleaned = value.replaceAll('#', '').trim().toUpperCase();
+    if (cleaned.length != 6) return null;
+    if (int.tryParse(cleaned, radix: 16) == null) return null;
+    return cleaned;
   }
 
   @override
@@ -101,6 +124,11 @@ class _SettingsTreatmentsScreenState extends State<SettingsTreatmentsScreen> {
     String selectedPieceType = treatment?.pieceType ?? 'pieza';
     if (!_pieceTypeOptions.contains(selectedPieceType)) {
       selectedPieceType = 'pieza';
+    }
+
+    String selectedColor = _normalizeColorHex(treatment?.colorHex) ?? _defaultColorForIcon(selectedIcon);
+    if (!_colorPalette.contains(selectedColor)) {
+      selectedColor = _colorPalette.first;
     }
 
     final saved = await showDialog<bool>(
@@ -159,10 +187,30 @@ class _SettingsTreatmentsScreenState extends State<SettingsTreatmentsScreen> {
                       decoration: const InputDecoration(labelText: 'Aplica a'),
                     ),
                     const SizedBox(height: 12),
+                    const Text('Color'),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _colorPalette
+                          .map(
+                            (colorHex) => ChoiceChip(
+                              selected: selectedColor == colorHex,
+                              onSelected: (_) => setDialogState(() => selectedColor = colorHex),
+                              avatar: CircleAvatar(
+                                radius: 8,
+                                backgroundColor: _parseHex(colorHex),
+                              ),
+                              label: Text('#$colorHex'),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 12),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: _parseHex(_defaultColorForIcon(selectedIcon)),
+                        backgroundColor: _parseHex(selectedColor),
                         child: Icon(_iconData(selectedIcon), color: Colors.white, size: 18),
                       ),
                       title: const Text('Vista previa'),
@@ -195,7 +243,7 @@ class _SettingsTreatmentsScreenState extends State<SettingsTreatmentsScreen> {
     final price = double.tryParse(priceController.text.replaceAll(',', '.'));
     if (name.isEmpty || price == null) return;
 
-    final normalizedColor = _defaultColorForIcon(selectedIcon);
+    final normalizedColor = selectedColor;
     final iconKey = selectedIcon == 'generic' ? null : selectedIcon;
 
     if (treatment == null) {

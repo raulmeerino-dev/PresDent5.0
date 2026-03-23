@@ -54,38 +54,7 @@ class PdfService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               if (logoImage != null)
-                pw.Align(
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Container(
-                    margin: const pw.EdgeInsets.only(bottom: 10),
-                    width: 200,
-                    height: 70,
-                    child: pw.Stack(
-                      children: [
-                        pw.Positioned.fill(
-                          child: pw.Image(
-                            logoImage,
-                            fit: pw.BoxFit.contain,
-                          ),
-                        ),
-                        pw.Positioned.fill(
-                          child: pw.DecoratedBox(
-                            decoration: pw.BoxDecoration(
-                              gradient: pw.RadialGradient(
-                                colors: [
-                                  PdfColor.fromInt(0x01FFFFFF),
-                                  PdfColor.fromInt(0x33FFFFFF),
-                                  PdfColor.fromInt(0x66FFFFFF),
-                                ],
-                                stops: const [0.68, 0.88, 1],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildHeaderLogo(logoImage),
               pw.Text(clinicName, style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 6),
               pw.Text('Presupuesto de tratamiento dental', style: const pw.TextStyle(fontSize: 14)),
@@ -175,6 +144,102 @@ class PdfService {
     final file = File('${tempDir.path}/$fileName');
     await file.writeAsBytes(await doc.save());
     return file;
+  }
+
+  pw.Widget _buildHeaderLogo(pw.MemoryImage logoImage) {
+    final fadeEdge = PdfColor.fromInt(0x10FFFFFF);
+    final fadeClear = PdfColor.fromInt(0x00FFFFFF);
+
+    return pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: pw.Container(
+        margin: const pw.EdgeInsets.only(bottom: 10),
+        width: 200,
+        height: 72,
+        child: pw.Stack(
+          children: [
+            pw.Positioned.fill(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: pw.Image(
+                  logoImage,
+                  fit: pw.BoxFit.contain,
+                  alignment: pw.Alignment.centerRight,
+                ),
+              ),
+            ),
+            pw.Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              child: pw.SizedBox(
+                width: 8,
+                child: pw.DecoratedBox(
+                  decoration: pw.BoxDecoration(
+                    gradient: pw.LinearGradient(
+                      begin: pw.Alignment.centerLeft,
+                      end: pw.Alignment.centerRight,
+                      colors: [fadeEdge, fadeClear],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            pw.Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: pw.SizedBox(
+                width: 8,
+                child: pw.DecoratedBox(
+                  decoration: pw.BoxDecoration(
+                    gradient: pw.LinearGradient(
+                      begin: pw.Alignment.centerRight,
+                      end: pw.Alignment.centerLeft,
+                      colors: [fadeEdge, fadeClear],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            pw.Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: pw.SizedBox(
+                height: 6,
+                child: pw.DecoratedBox(
+                  decoration: pw.BoxDecoration(
+                    gradient: pw.LinearGradient(
+                      begin: pw.Alignment.topCenter,
+                      end: pw.Alignment.bottomCenter,
+                      colors: [fadeEdge, fadeClear],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            pw.Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: pw.SizedBox(
+                height: 6,
+                child: pw.DecoratedBox(
+                  decoration: pw.BoxDecoration(
+                    gradient: pw.LinearGradient(
+                      begin: pw.Alignment.bottomCenter,
+                      end: pw.Alignment.topCenter,
+                      colors: [fadeEdge, fadeClear],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String _formatEuro(double amount, NumberFormat formatter) {
