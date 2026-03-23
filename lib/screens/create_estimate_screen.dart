@@ -286,9 +286,12 @@ class _CreateEstimateScreenState extends State<CreateEstimateScreen> {
   }
 
   Future<void> _pauseListeningAndProcess() async {
-    if (!_isListening) return;
-    await _speech.stopListening();
-    setState(() => _isListening = false);
+    if (_isListening) {
+      await _speech.stopListening();
+      if (!mounted) return;
+      setState(() => _isListening = false);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
 
     _flushPendingDictationChunk();
 
