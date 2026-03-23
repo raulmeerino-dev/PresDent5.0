@@ -203,6 +203,9 @@ class DatabaseHelper {
     final db = _database;
     if (db == null) return;
 
+    await _deduplicateDoctors(db);
+    await _deduplicateTreatments(db);
+
     const defaultDoctorName = 'Doctor principal';
     const defaultPatientName = 'Paciente general';
     const defaultTreatments = [
@@ -384,13 +387,6 @@ class DatabaseHelper {
       {
         'nombre': 'Composite',
         'precio': 50.0,
-        'color_hex': '111111',
-        'icono': 'caries',
-        'pieza_tipo': 'pieza',
-      },
-      {
-        'nombre': 'Amalgama',
-        'precio': 0.0,
         'color_hex': '111111',
         'icono': 'caries',
         'pieza_tipo': 'pieza',
@@ -836,7 +832,7 @@ class DatabaseHelper {
     for (final treatment in defaultTreatments) {
       final exists = Sqflite.firstIntValue(
         await db.rawQuery(
-          'SELECT COUNT(*) FROM tratamientos WHERE LOWER(nombre) = LOWER(?)',
+          'SELECT COUNT(*) FROM tratamientos WHERE LOWER(TRIM(nombre)) = LOWER(TRIM(?))',
           [treatment['nombre']],
         ),
       );
@@ -850,11 +846,133 @@ class DatabaseHelper {
             'icono': treatment['icono'],
             'pieza_tipo': treatment['pieza_tipo'],
           },
-          where: 'LOWER(nombre) = LOWER(?) AND (color_hex IS NULL OR icono IS NULL OR pieza_tipo IS NULL)',
+          where: 'LOWER(TRIM(nombre)) = LOWER(TRIM(?)) AND (color_hex IS NULL OR icono IS NULL OR pieza_tipo IS NULL)',
           whereArgs: [treatment['nombre']],
         );
       }
     }
+
+    await _replaceDeprecatedTreatment(
+      db,
+      fromName: 'Amalgama',
+      toName: 'Composite',
+    );
+  }
+
+  String _normalizedKey(String value) => value.trim().toLowerCase();
+
+  Future<void> _deduplicateDoctors(Database db) async {
+    final rows = await db.query(
+      'doctores',
+      columns: ['id', 'nombre'],
+      orderBy: 'id ASC',
+    );
+
+    final keepByName = <String, int>{};
+    await db.transaction((txn) async {
+      for (final row in rows) {
+        final id = row['id'];
+        final name = (row['nombre'] as String? ?? '').trim();
+        if (id is! int || name.isEmpty) continue;
+
+        final key = _normalizedKey(name);
+        final keepId = keepByName[key];
+        if (keepId == null) {
+          keepByName[key] = id;
+          continue;
+        }
+
+        if (keepId == id) continue;
+
+        await txn.update(
+          'pacientes',
+          {'doctor_id': keepId},
+          where: 'doctor_id = ?',
+          whereArgs: [id],
+        );
+        await txn.delete('doctores', where: 'id = ?', whereArgs: [id]);
+      }
+    });
+  }
+
+  Future<void> _replaceDeprecatedTreatment(
+    Database db, {
+    required String fromName,
+    required String toName,
+  }) async {
+    final toRows = await db.query(
+      'tratamientos',
+      columns: ['id'],
+      where: 'LOWER(TRIM(nombre)) = LOWER(TRIM(?))',
+      whereArgs: [toName],
+      orderBy: 'id ASC',
+      limit: 1,
+    );
+    if (toRows.isEmpty) return;
+    final targetId = toRows.first['id'];
+    if (targetId is! int) return;
+
+    final fromRows = await db.query(
+      'tratamientos',
+      columns: ['id'],
+      where: 'LOWER(TRIM(nombre)) = LOWER(TRIM(?))',
+      whereArgs: [fromName],
+      orderBy: 'id ASC',
+    );
+    if (fromRows.isEmpty) return;
+
+    await db.transaction((txn) async {
+      for (final row in fromRows) {
+        final fromId = row['id'];
+        if (fromId is! int || fromId == targetId) continue;
+
+        await txn.update(
+          'presupuesto_detalle',
+          {'tratamiento_id': targetId},
+          where: 'tratamiento_id = ?',
+          whereArgs: [fromId],
+        );
+        await txn.delete(
+          'tratamientos',
+          where: 'id = ?',
+          whereArgs: [fromId],
+        );
+      }
+    });
+  }
+
+  Future<void> _deduplicateTreatments(Database db) async {
+    final rows = await db.query(
+      'tratamientos',
+      columns: ['id', 'nombre'],
+      orderBy: 'id ASC',
+    );
+
+    final keepByName = <String, int>{};
+    await db.transaction((txn) async {
+      for (final row in rows) {
+        final id = row['id'];
+        final name = (row['nombre'] as String? ?? '').trim();
+        if (id is! int || name.isEmpty) continue;
+
+        final key = _normalizedKey(name);
+        final keepId = keepByName[key];
+        if (keepId == null) {
+          keepByName[key] = id;
+          continue;
+        }
+
+        if (keepId == id) continue;
+
+        await txn.update(
+          'presupuesto_detalle',
+          {'tratamiento_id': keepId},
+          where: 'tratamiento_id = ?',
+          whereArgs: [id],
+        );
+        await txn.delete('tratamientos', where: 'id = ?', whereArgs: [id]);
+      }
+    });
   }
 
   Future<List<Doctor>> getDoctors({String? query}) async {
@@ -873,7 +991,22 @@ class DatabaseHelper {
 
   Future<int> insertDoctor(Doctor doctor) async {
     final db = await database;
-    return db.insert('doctores', doctor.toMap()..remove('id'));
+    final normalizedName = doctor.name.trim();
+    final existing = await db.query(
+      'doctores',
+      columns: ['id'],
+      where: 'LOWER(TRIM(nombre)) = LOWER(TRIM(?))',
+      whereArgs: [normalizedName],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      final id = existing.first['id'];
+      if (id is int) return id;
+    }
+
+    final map = doctor.toMap()..remove('id');
+    map['nombre'] = normalizedName;
+    return db.insert('doctores', map);
   }
 
   Future<int> updateDoctor(Doctor doctor) async {
@@ -1016,7 +1149,22 @@ class DatabaseHelper {
 
   Future<int> insertTreatment(Treatment treatment) async {
     final db = await database;
-    return db.insert('tratamientos', treatment.toMap()..remove('id'));
+    final normalizedName = treatment.name.trim();
+    final existing = await db.query(
+      'tratamientos',
+      columns: ['id'],
+      where: 'LOWER(TRIM(nombre)) = LOWER(TRIM(?))',
+      whereArgs: [normalizedName],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      final id = existing.first['id'];
+      if (id is int) return id;
+    }
+
+    final map = treatment.toMap()..remove('id');
+    map['nombre'] = normalizedName;
+    return db.insert('tratamientos', map);
   }
 
   Future<int> updateTreatment(Treatment treatment) async {

@@ -15,6 +15,27 @@ class SettingsMenuScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: AppThemeService.instance.themeMode,
+            builder: (context, mode, _) {
+              final isDark = mode == ThemeMode.dark;
+              return Align(
+                alignment: Alignment.topRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.nightlight_round, size: 18),
+                    const SizedBox(width: 4),
+                    Switch.adaptive(
+                      value: isDark,
+                      onChanged: (value) => AppThemeService.instance.setDarkMode(value),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 4),
           _ModuleTile(
             icon: Icons.medication_outlined,
             title: 'Tratamientos',
@@ -32,22 +53,6 @@ class SettingsMenuScreen extends StatelessWidget {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SettingsPdfScreen()),
-              );
-            },
-          ),
-          ValueListenableBuilder<ThemeMode>(
-            valueListenable: AppThemeService.instance.themeMode,
-            builder: (context, mode, _) {
-              final isDark = mode == ThemeMode.dark;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: SwitchListTile.adaptive(
-                  secondary: const CircleAvatar(child: Icon(Icons.dark_mode_outlined)),
-                  title: const Text('Modo oscuro', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Activa tema oscuro en toda la app'),
-                  value: isDark,
-                  onChanged: (value) => AppThemeService.instance.setDarkMode(value),
-                ),
               );
             },
           ),
