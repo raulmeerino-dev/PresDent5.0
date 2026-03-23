@@ -153,9 +153,9 @@ class PdfService {
     return pw.Align(
       alignment: pw.Alignment.centerRight,
       child: pw.Container(
-        margin: const pw.EdgeInsets.only(bottom: 10),
-        width: 200,
-        height: 72,
+        margin: const pw.EdgeInsets.only(top: 2, right: 6, bottom: 8),
+        width: 210,
+        height: 64,
         child: pw.Stack(
           children: [
             pw.Positioned.fill(
@@ -164,7 +164,7 @@ class PdfService {
                 child: pw.Image(
                   logoImage,
                   fit: pw.BoxFit.contain,
-                  alignment: pw.Alignment.centerRight,
+                  alignment: pw.Alignment.topRight,
                 ),
               ),
             ),
