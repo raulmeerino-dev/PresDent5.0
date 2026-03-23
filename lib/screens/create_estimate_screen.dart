@@ -299,12 +299,10 @@ class _CreateEstimateScreenState extends State<CreateEstimateScreen> {
     if (fullText.isEmpty) return;
 
     final previousProcessed = _normalizeDictationText(_lastProcessedTranscription);
-    final fullLower = fullText.toLowerCase();
-    final processedLower = previousProcessed.toLowerCase();
-
-    final newChunk = previousProcessed.isNotEmpty && fullLower.startsWith(processedLower)
-        ? fullText.substring(previousProcessed.length).trim()
-        : fullText;
+    final newChunk = _extractSafeNewChunk(
+      fullText: fullText,
+      previousProcessed: previousProcessed,
+    );
 
     if (newChunk.isEmpty) {
       if (!mounted) return;
@@ -321,6 +319,39 @@ class _CreateEstimateScreenState extends State<CreateEstimateScreen> {
 
   String _normalizeDictationText(String value) {
     return value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _extractSafeNewChunk({
+    required String fullText,
+    required String previousProcessed,
+  }) {
+    if (previousProcessed.isEmpty) return fullText;
+
+    final fullLower = fullText.toLowerCase();
+    final processedLower = previousProcessed.toLowerCase();
+
+    if (fullLower.startsWith(processedLower)) {
+      return fullText.substring(previousProcessed.length).trim();
+    }
+
+    final directIndex = fullLower.lastIndexOf(processedLower);
+    if (directIndex >= 0) {
+      final start = directIndex + previousProcessed.length;
+      return fullText.substring(start).trim();
+    }
+
+    final maxOverlap = previousProcessed.length < fullText.length
+        ? previousProcessed.length
+        : fullText.length;
+    for (var i = maxOverlap; i >= 6; i--) {
+      final previousSuffix = processedLower.substring(processedLower.length - i);
+      final fullPrefix = fullLower.substring(0, i);
+      if (previousSuffix == fullPrefix) {
+        return fullText.substring(i).trim();
+      }
+    }
+
+    return '';
   }
 
   String _collapseDuplicatedChunk(String value) {
